@@ -1,13 +1,50 @@
-
 @import "tailwindcss";
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+
+/* Enable class-based dark mode */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* =========================================
+   VIGIL DESIGN SYSTEM
+========================================= */
+
+@theme {
+  /* 1. Core Light Theme */
+  --color-canvas: #F0EDE4;
+  --color-surface: #FFFEFA;
+
+  /* 2. Core Dark Theme */
+  --color-canvas-dark: #071714;
+  --color-surface-dark: #0D2220;
+
+  /* 3. Brand & Actions */
+  --color-primary: #004741;
+  --color-primary-dark: #4EC1AF;
+  --color-accent: #C3A45C;
+  --color-danger: #B84B46;
+
+  /* 4. Operational Status Colors */
+  --color-status-ontime: #1D6F42;
+  --color-status-late: #C68A12;
+  --color-status-absent: #B84B46;
+  --color-status-upcoming: #4A6B82;
 }
 
+/* =========================================
+   GLOBAL BASE STYLES
+========================================= */
+
 body {
-  font-family: Arial, sans-serif;
-  background-color: #f5f5f5;
-  color: #222;
+  background-color: var(--color-canvas);
+  color: #1e293b;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* =========================================
+   GLOBAL DARK MODE
+========================================= */
+
+html.dark body {
+  background-color: var(--color-canvas-dark);
+  color: #f8fafc;
 }

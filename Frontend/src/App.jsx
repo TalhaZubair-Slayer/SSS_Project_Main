@@ -1,9 +1,7 @@
-// import React from 'react'
+import LoginPg from "./pages/Login";
 
-const App = () => {
-  return (
-    <div>App</div>
-  )
+function App() {
+  return <LoginPg />;
 }
 
-export default App
+export default App;
