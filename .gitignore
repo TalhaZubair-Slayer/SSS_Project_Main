@@ -1,0 +1,25 @@
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# React / Node
+node_modules/
+dist/
+npm-debug.log*
+
+# Laravel / PHP
+/vendor/
+/storage/*.key
+
+# Logs
+*.log
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
