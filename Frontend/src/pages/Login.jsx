@@ -1,3 +1,4 @@
+
 import {
   Radio,
   Fingerprint,
@@ -10,9 +11,14 @@ import {
   Sun,
   Moon,
 } from "lucide-react";
-import  { useState, useEffect } from "react";
+
+import { useState, useEffect } from "react";
 
 const region = "Europe/London";
+
+// Laravel API address
+const API_URL =
+  import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000/api";
 
 const originDay = new Intl.DateTimeFormat("en-GB", {
   timeZone: region,
@@ -28,11 +34,15 @@ const LoginPg = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
   const [time, setTime] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
-  const isFormValid = usernameIdentify.trim() !== "" && password.trim() !== "";
+  const isFormValid =
+    usernameIdentify.trim() !== "" && password.trim() !== "";
 
+  // UK live clock
   useEffect(() => {
     const updateTime = () => {
       const timeString = new Intl.DateTimeFormat("en-GB", {
@@ -45,11 +55,15 @@ const LoginPg = () => {
 
       setTime(timeString);
     };
+
     updateTime();
+
     const intervalId = setInterval(updateTime, 1000);
+
     return () => clearInterval(intervalId);
   }, []);
 
+  // Dark / Light mode
   useEffect(() => {
     if (isDarkMode) {
       document.documentElement.classList.add("dark");
@@ -58,50 +72,100 @@ const LoginPg = () => {
     }
   }, [isDarkMode]);
 
-  const handleLoginSubmit = (e) => {
+  // Login API connection
+  const handleLoginSubmit = async (e) => {
     e.preventDefault();
+
     setErrorMessage("");
+    setSuccessMessage("");
 
     const trimmedUser = usernameIdentify.trim();
-    const isMobile = /^0\d{9,10}$/.test(trimmedUser);
-    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedUser);
 
-    if (!isMobile && !isEmail) {
-      setErrorMessage(
-        "Enter a valid email (Admin/Client) or UK mobile starting with 0 (Staff)."
+    try {
+      setIsLoading(true);
+
+      const response = await fetch(`${API_URL}/login`, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          login: trimmedUser,
+          password: password,
+        }),
+      });
+
+      const data = await response.json();
+
+      // Handle unsuccessful login
+      if (!response.ok) {
+        const validationError = data.errors
+          ? Object.values(data.errors).flat()[0]
+          : null;
+
+        throw new Error(
+          validationError ||
+          data.message ||
+          "Unable to sign in. Please check your login details."
+        );
+      }
+
+      // Check that Laravel returned the required information
+      if (!data.token || !data.user || !data.user.role) {
+        throw new Error("Invalid authentication response from server.");
+      }
+
+      // Remove any previous login information
+      localStorage.removeItem("vigil_token");
+      localStorage.removeItem("vigil_user");
+
+      sessionStorage.removeItem("vigil_token");
+      sessionStorage.removeItem("vigil_user");
+
+      // Save according to Remember Me selection
+      const storage = rememberMe ? localStorage : sessionStorage;
+
+      storage.setItem("vigil_token", data.token);
+      storage.setItem("vigil_user", JSON.stringify(data.user));
+
+      // Display successful login
+      const roleName =
+        data.user.role.charAt(0).toUpperCase() +
+        data.user.role.slice(1);
+
+      setSuccessMessage(
+        `Welcome ${data.user.name}! You are successfully signed in as ${roleName}.`
       );
-      return;
-    }
 
-    if (isMobile && !/^\d{6}$/.test(password)) {
-      setErrorMessage("Staff authentication requires a 6-digit numeric PIN.");
-      return;
-    }
+      setPassword("");
+      setErrorMessage("");
 
-    if (isEmail && password.length < 6) {
-      setErrorMessage("Password must be at least 6 characters.");
-      return;
-    }
+    } catch (error) {
+      console.error("Login error:", error);
 
-    console.log("Authenticated:", {
-      role: isMobile ? "Staff" : "Admin/Client",
-      usernameIdentify: trimmedUser,
-      rememberMe,
-    });
+      setErrorMessage(
+        error.message === "Failed to fetch"
+          ? "Unable to connect to Vigil server. Please check that Laravel is running."
+          : error.message
+      );
+
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
     <div className="min-h-dvh w-full flex items-center justify-center p-4 md:p-8 bg-canvas dark:bg-canvas-dark transition-colors duration-300">
+
       <div className="logincard h-[90dvh] w-full max-w-6xl bg-surface dark:bg-surface-dark flex flex-row rounded-2xl shadow-2xl overflow-hidden border border-primary/10 dark:border-primary-dark/15">
-        
-        {/* ==========================================
-            LEFT CARD 
-            ========================================== */}
+
+        {/* LEFT CARD */}
         <div
           className="loginLeftCard h-full w-3/5 p-8 md:p-10 flex flex-col justify-between relative overflow-hidden"
           style={{
             backgroundImage:
-              "linear-gradient(rgba(0, 71, 65, 0.85), rgba(0, 71, 65, 0.95)), url('Vigil Logo/cardBg.jpeg')",
+              "linear-gradient(rgba(0, 71, 65, 0.85), rgba(0, 71, 65, 0.95)), url('/cardBg.jpeg')",
             backgroundSize: "cover",
             backgroundPosition: "center",
           }}
@@ -113,10 +177,12 @@ const LoginPg = () => {
                 alt="Vigil logo"
                 className="w-20 h-auto object-contain"
               />
+
               <div className="logoText flex flex-col ml-2">
                 <h1 className="text-3xl font-bold tracking-widest text-canvas">
                   VIGIL
                 </h1>
+
                 <span className="text-[10px] font-medium text-canvas/70 uppercase tracking-wider mt-1">
                   Smart Scheduling & Attendance
                 </span>
@@ -129,6 +195,7 @@ const LoginPg = () => {
                 <br />
                 assurance & site verification
               </h2>
+
               <p className="text-sm text-canvas/70 leading-relaxed max-w-md">
                 Engineered for critical infrastructure and multi-site security
                 operations. Real-time roster telemetry and geofence parameters
@@ -142,17 +209,19 @@ const LoginPg = () => {
               </div>
 
               <div className="space-y-3">
+
                 <div className="flex items-center p-4 rounded-xl bg-[#002f2b]/60 border border-primary-dark/20 backdrop-blur-md">
                   <div className="w-10 h-10 rounded-full bg-primary-dark/10 border border-primary-dark/20 flex items-center justify-center shrink-0">
                     <Fingerprint className="w-5 h-5 text-primary-dark" />
                   </div>
+
                   <div className="ml-4 flex-1">
                     <h3 className="font-bold text-sm text-white">
                       Biometric Attendance Verification
                     </h3>
+
                     <p className="text-xs text-canvas/60 mt-1">
-                      Cryptographic liveness check and identity confirmation on
-                      every shift clock-in.
+                      Identity verification during shift attendance.
                     </p>
                   </div>
                 </div>
@@ -161,13 +230,14 @@ const LoginPg = () => {
                   <div className="w-10 h-10 rounded-full bg-primary-dark/10 border border-primary-dark/20 flex items-center justify-center shrink-0">
                     <Target className="w-5 h-5 text-primary-dark" />
                   </div>
+
                   <div className="ml-4 flex-1">
                     <h3 className="font-bold text-sm text-white">
                       Zero-Trust Geofence Enforcement
                     </h3>
+
                     <p className="text-xs text-canvas/60 mt-1">
-                      Encrypted perimeter validation & anti-spoofing GPS
-                      telemetry without exposing site radii.
+                      Location validation for authorised work sites.
                     </p>
                   </div>
                 </div>
@@ -176,48 +246,51 @@ const LoginPg = () => {
                   <div className="w-10 h-10 rounded-full bg-primary-dark/10 border border-primary-dark/20 flex items-center justify-center shrink-0">
                     <Radio className="w-5 h-5 text-primary-dark" />
                   </div>
+
                   <div className="ml-4 flex-1">
                     <h3 className="font-bold text-sm text-white">
                       Live Control Room Dispatch Sync
                     </h3>
+
                     <p className="text-xs text-canvas/60 mt-1">
                       Automated roster compliance, lone-worker check-ins, and
                       instant escalation protocols.
                     </p>
                   </div>
                 </div>
+
               </div>
             </div>
           </div>
 
-          {/* Left Footer: Exact same padding & border height as Right Footer */}
+          {/* LEFT FOOTER */}
           <div className="pt-4 border-t border-primary-dark/20 flex justify-between items-center text-[11px] text-primary-dark font-mono tracking-widest uppercase">
             <span className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-primary-dark animate-pulse"></span>
               <span>{region}</span>
             </span>
+
             <span>{originDay}</span>
           </div>
         </div>
 
-        {/* ==========================================
-            RIGHT CARD: Login Form
-            ========================================== */}
+        {/* RIGHT CARD */}
         <div className="loginRightCard bg-surface dark:bg-surface-dark w-2/5 h-full p-8 md:p-10 flex flex-col justify-between relative overflow-hidden transition-colors duration-300">
-          
-          {/* Top Section with Sliding Theme Toggle */}
+
+          {/* HEADER */}
           <div className="flex justify-between items-start gap-4">
             <div className="loginCard_topHeader text-start">
               <h1 className="text-3xl font-bold text-primary dark:text-primary-dark uppercase tracking-wider">
                 Login
               </h1>
+
               <p className="text-xs mt-2 text-slate-500 dark:text-canvas/60">
                 Authenticate to access live site telemetry, shift rosters and
                 attendance logs.
               </p>
             </div>
 
-            {/* Sliding Dark/Light Mode Toggle Switch */}
+            {/* DARK MODE */}
             <button
               type="button"
               onClick={() => setIsDarkMode(!isDarkMode)}
@@ -238,53 +311,79 @@ const LoginPg = () => {
             </button>
           </div>
 
-          {/* Middle Section (Form & Error) */}
+          {/* LOGIN FORM */}
           <div className="loginCard_middleContent my-auto w-full">
+
             {errorMessage && (
               <div className="mb-4 p-3 bg-danger/10 border border-danger/30 rounded-xl text-danger text-xs font-medium">
                 {errorMessage}
               </div>
             )}
 
+            {successMessage && (
+              <div className="mb-4 p-3 bg-status-ontime/10 border border-status-ontime/30 rounded-xl text-status-ontime text-xs font-medium">
+                {successMessage}
+              </div>
+            )}
+
             <div className="loginCard_loginForm text-left">
               <form className="w-full" onSubmit={handleLoginSubmit}>
+
+                {/* USERNAME / EMAIL / PHONE */}
                 <label className="block text-xs text-slate-700 dark:text-canvas/80 font-bold uppercase tracking-wide mb-2">
-                  Email or Mobile Number
+                  Username, Email or Mobile Number
                 </label>
+
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                     <Mail className="w-4 h-4 text-primary dark:text-primary-dark" />
                   </div>
+
                   <input
                     type="text"
                     value={usernameIdentify}
-                    onChange={(e) => setUsernameIdentify(e.target.value)}
-                    placeholder="Enter your email or mobile number"
+                    onChange={(e) => {
+                      setUsernameIdentify(e.target.value);
+                      setErrorMessage("");
+                      setSuccessMessage("");
+                    }}
+                    placeholder="Enter username, email or mobile number"
                     required
+                    autoComplete="username"
                     className="w-full pl-10 pr-3 py-2.5 border border-slate-300 dark:border-primary-dark/25 rounded-xl text-sm placeholder-slate-400 dark:placeholder-canvas/35 text-slate-800 dark:text-canvas focus:outline-none focus:ring-1 focus:ring-primary dark:focus:ring-primary-dark focus:border-primary dark:focus:border-primary-dark bg-canvas/40 dark:bg-canvas-dark"
                   />
                 </div>
 
+                {/* PASSWORD / PIN */}
                 <div className="mt-4">
                   <label className="block text-xs text-slate-700 dark:text-canvas/80 font-bold uppercase tracking-wide mb-2">
                     Password / 6-Digit PIN
                   </label>
+
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                       <KeyRound className="w-4 h-4 text-primary dark:text-primary-dark" />
                     </div>
+
                     <input
                       type={showPassword ? "text" : "password"}
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        setErrorMessage("");
+                        setSuccessMessage("");
+                      }}
                       placeholder="Enter your password or 6-digit PIN"
                       required
+                      autoComplete="current-password"
                       className="w-full pl-10 pr-10 py-2.5 border border-slate-300 dark:border-primary-dark/25 rounded-xl text-sm placeholder-slate-400 dark:placeholder-canvas/35 text-slate-800 dark:text-canvas focus:outline-none focus:ring-1 focus:ring-primary dark:focus:ring-primary-dark focus:border-primary dark:focus:border-primary-dark bg-canvas/40 dark:bg-canvas-dark"
                     />
+
                     {password.length > 0 && (
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
+                        aria-label={showPassword ? "Hide password" : "Show password"}
                         className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-primary dark:hover:text-primary-dark cursor-pointer"
                       >
                         {showPassword ? (
@@ -296,7 +395,7 @@ const LoginPg = () => {
                     )}
                   </div>
 
-                  {/* Remember me & Forgot Password Row */}
+                  {/* REMEMBER ME / FORGOT PASSWORD */}
                   <div className="Loginfooter flex justify-between items-center mt-4">
                     <div className="flex items-center">
                       <input
@@ -307,6 +406,7 @@ const LoginPg = () => {
                         checked={rememberMe}
                         onChange={(e) => setRememberMe(e.target.checked)}
                       />
+
                       <label
                         htmlFor="rememberMe"
                         className="ml-2 text-xs text-slate-600 dark:text-canvas/70 select-none cursor-pointer"
@@ -314,6 +414,7 @@ const LoginPg = () => {
                         Remember me
                       </label>
                     </div>
+
                     <button
                       type="button"
                       onClick={() =>
@@ -328,26 +429,33 @@ const LoginPg = () => {
                   </div>
                 </div>
 
-                {/* High-Contrast Adaptive Sign-In Button */}
+                {/* SIGN IN BUTTON */}
                 <button
                   type="submit"
-                  disabled={!isFormValid}
+                  disabled={!isFormValid || isLoading}
                   className="mt-6 group relative w-full overflow-hidden rounded-xl bg-primary dark:bg-primary-dark px-4 py-3.5 text-sm font-bold text-white dark:text-canvas-dark shadow-md transition-all duration-200 hover:opacity-90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                 >
                   <span className="relative z-10 flex items-center justify-center gap-2">
-                    <span>Sign in</span>
-                    <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                    <span>
+                      {isLoading ? "Authenticating..." : "Sign in"}
+                    </span>
+
+                    {!isLoading && (
+                      <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                    )}
                   </span>
                 </button>
+
               </form>
             </div>
           </div>
 
-          {/* Right Footer: Aligned on the exact same baseline as Left Footer */}
+          {/* RIGHT FOOTER */}
           <div className="loginCard_footer pt-4 border-t border-primary/10 dark:border-primary-dark/20 flex justify-between items-center text-[11px] font-mono tracking-widest uppercase text-slate-500 dark:text-canvas/60">
             <span className="font-semibold text-primary dark:text-primary-dark">
               UK LIVE CLOCK
             </span>
+
             <span className="bg-canvas dark:bg-canvas-dark border border-primary/15 dark:border-primary-dark/25 px-2.5 py-0.5 rounded text-primary dark:text-primary-dark font-bold">
               {time || "00:00:00"}
             </span>

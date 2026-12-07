@@ -12,39 +12,69 @@ class AuthController extends Controller
 {
     public function login(Request $request)
     {
+        // Validate login information
         $validated = $request->validate([
-            'login_type' => 'required|in:admin,client,staff',
             'login' => 'required|string',
             'password' => 'required|string',
         ]);
 
-        $user = null;
+        $login = trim($validated['login']);
 
-        // Admin and Client login
-        if (in_array($validated['login_type'], ['admin', 'client'])) {
-            $user = User::where(function ($query) use ($validated) {
-                $query->where('username', $validated['login'])
-                      ->orWhere('email', $validated['login']);
-            })
-            ->where('role', $validated['login_type'])
-            ->first();
-        }
+        // Remove spaces and common formatting from phone numbers
+        $normalizedPhone = preg_replace('/[\s().-]/', '', $login);
 
-        // Staff login
-        if ($validated['login_type'] === 'staff') {
-            $user = User::where('phone', $validated['login'])
-                ->where('role', 'staff')
-                ->first();
-        }
+        $isPhone = preg_match('/^\+?[0-9]{7,15}$/', $normalizedPhone);
 
-        // Verify password or PIN
-        if (!$user || !Hash::check($validated['password'], $user->password)) {
+        // Find the account using username, email or phone
+        $users = User::where(function ($query) use ($login, $normalizedPhone, $isPhone) {
+            $query->where('username', $login)
+                  ->orWhere('email', $login);
+
+            if ($isPhone) {
+                $query->orWhere('phone', $normalizedPhone);
+            }
+        })->get();
+
+        // Reject missing or ambiguous accounts
+        if ($users->count() !== 1) {
             throw ValidationException::withMessages([
                 'login' => ['The provided login details are incorrect.'],
             ]);
         }
 
-        // Create Sanctum API token
+        $user = $users->first();
+
+        // Check whether the account is allowed to log in
+        if ($user->status !== 'active') {
+            throw ValidationException::withMessages([
+                'login' => ['Your account is inactive or suspended.'],
+            ]);
+        }
+
+        // Only Admin, Client and Staff accounts are allowed
+        if (!in_array($user->role, ['admin', 'client', 'staff'])) {
+            throw ValidationException::withMessages([
+                'login' => ['Invalid account role.'],
+            ]);
+        }
+
+        // Staff must use their phone number and a six-digit PIN
+        if ($user->role === 'staff') {
+            if (!$isPhone || !preg_match('/^[0-9]{6}$/', $validated['password'])) {
+                throw ValidationException::withMessages([
+                    'login' => ['Staff must use their phone number and six-digit PIN.'],
+                ]);
+            }
+        }
+
+        // Verify the password or PIN
+        if (!Hash::check($validated['password'], $user->password)) {
+            throw ValidationException::withMessages([
+                'login' => ['The provided login details are incorrect.'],
+            ]);
+        }
+
+        // Create authentication token
         $token = $user->createToken('vigil-auth-token')->plainTextToken;
 
         return response()->json([
@@ -57,6 +87,7 @@ class AuthController extends Controller
                 'phone' => $user->phone,
                 'email' => $user->email,
                 'role' => $user->role,
+                'status' => $user->status,
             ],
         ]);
     }
