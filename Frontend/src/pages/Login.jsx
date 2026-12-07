@@ -10,7 +10,7 @@ import {
   Sun,
   Moon,
 } from "lucide-react";
-import React, { useState, useEffect } from "react";
+import  { useState, useEffect } from "react";
 
 const region = "Europe/London";
 
@@ -101,7 +101,7 @@ const LoginPg = () => {
           className="loginLeftCard h-full w-3/5 p-8 md:p-10 flex flex-col justify-between relative overflow-hidden"
           style={{
             backgroundImage:
-              "linear-gradient(rgba(0, 71, 65, 0.85), rgba(0, 71, 65, 0.95)), url('/cardBg.jpeg')",
+              "linear-gradient(rgba(0, 71, 65, 0.85), rgba(0, 71, 65, 0.95)), url('Vigil Logo/cardBg.jpeg')",
             backgroundSize: "cover",
             backgroundPosition: "center",
           }}
