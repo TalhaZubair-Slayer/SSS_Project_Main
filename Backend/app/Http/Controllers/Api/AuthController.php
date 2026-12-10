@@ -23,7 +23,7 @@ class AuthController extends Controller
         // Remove spaces and common formatting from phone numbers
         $normalizedPhone = preg_replace('/[\s().-]/', '', $login);
 
-        $isPhone = preg_match('/^\+?[0-9]{7,15}$/', $normalizedPhone);
+        $isPhone = preg_match('/^0[0-9]{10}$/', $normalizedPhone);
 
         // Find the account using username, email or phone
         $users = User::where(function ($query) use ($login, $normalizedPhone, $isPhone) {
