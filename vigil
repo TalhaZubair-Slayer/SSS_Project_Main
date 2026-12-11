@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+
+ROOT="/mnt/Slayer_NVMe/SSS_Project_Main"
+BACKEND="$ROOT/Backend"
+FRONTEND="$ROOT/Frontend"
+
+cd "$ROOT" || exit 1
+
+line() { echo "-----------------------------------------------"; }
+
+backend_status() {
+    echo "BACKEND DATABASE MIGRATIONS"
+    cd "$BACKEND" && php artisan migrate:status
+    line
+    echo "REGISTERED ADMIN API ROUTES"
+    php artisan route:list --path=api/admin
+}
+
+backend_tests() {
+    cd "$BACKEND" || return
+    echo "RUNNING BACKEND TESTS"
+    php artisan test
+}
+
+frontend_build() {
+    cd "$FRONTEND" || return
+    echo "BUILDING FRONTEND"
+    if [ ! -d node_modules ]; then
+        echo "Installing frontend dependencies..."
+        npm install || return
+    fi
+    npm run build
+}
+
+project_status() {
+    line
+    echo "VIGIL PROJECT STATUS"
+    line
+    git status --short
+    line
+    echo "BACKEND"
+    cd "$BACKEND" && php artisan --version
+    line
+    echo "FRONTEND"
+    cd "$FRONTEND" && node --version && npm --version
+    line
+    echo "DATABASE MIGRATIONS"
+    cd "$BACKEND" && php artisan migrate:status
+}
+
+full_check() {
+    line
+    echo "1. PROJECT STATUS"
+    project_status
+    line
+    echo "2. BACKEND TESTS"
+    backend_tests
+    line
+    echo "3. FRONTEND BUILD"
+    frontend_build
+    line
+    echo "VIGIL CHECK FINISHED"
+}
+
+while true; do
+    cd "$ROOT" || exit 1
+    echo
+    line
+    echo "          VIGIL COMMAND CENTRE"
+    line
+    echo "1. Project status"
+    echo "2. Backend tests"
+    echo "3. Database migration status"
+    echo "4. API routes"
+    echo "5. Build frontend"
+    echo "6. Full project check"
+    echo "7. Start Laravel backend"
+    echo "8. Start React frontend"
+    echo "0. Exit"
+    line
+    read -rp "Choose an option: " choice
+
+    case "$choice" in
+        1) project_status ;;
+        2) backend_tests ;;
+        3) cd "$BACKEND" && php artisan migrate:status ;;
+        4) cd "$BACKEND" && php artisan route:list --path=api/admin ;;
+        5) frontend_build ;;
+        6) full_check ;;
+        7) cd "$BACKEND" && php artisan serve ;;
+        8) cd "$FRONTEND" && npm run dev ;;
+        0) echo "Goodbye."; exit 0 ;;
+        *) echo "Invalid option." ;;
+    esac
+done

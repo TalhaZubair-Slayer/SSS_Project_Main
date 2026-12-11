@@ -12,6 +12,9 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\JobPositionController;
 use App\Http\Controllers\Api\CompanyController;
 use App\Http\Controllers\Api\CompanyContactController;
+use App\Http\Controllers\Api\SiteContactController;
+use App\Http\Controllers\Api\ShiftController;
+use App\Http\Controllers\Api\ShiftAssignmentController;
 
 // Public login
 Route::post('/login', [AuthController::class, 'login']);
@@ -48,6 +51,10 @@ Route::post('staff/{staff}/licenses/{license}/verify', [
     StaffLicenseController::class,
     'verify'
 ]);
+        Route::apiResource('sites', \App\Http\Controllers\Api\SiteController::class)->except(['create', 'edit']);
+        Route::apiResource('sites.shifts', ShiftController::class)->except(['create', 'edit']);
+        Route::apiResource('sites.shifts.assignments', ShiftAssignmentController::class)->except(['create', 'edit']);
+        Route::apiResource('sites.contacts', SiteContactController::class)->except(['create', 'edit']);
         Route::apiResource('staff', StaffController::class);
         Route::apiResource('job-positions', JobPositionController::class);
 
