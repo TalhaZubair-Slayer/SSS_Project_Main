@@ -1,0 +1,85 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Models\AttendanceRecord;
+use App\Models\ShiftAssignment;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+
+class MarkAbsentAttendance extends Command
+{
+    protected $signature = 'attendance:mark-absences';
+
+    protected $description = 'Mark assigned staff absent after the shift grace period';
+
+    public function handle(): int
+    {
+        $deadline = now();
+
+        ShiftAssignment::query()
+            ->whereIn('status', ['assigned', 'accepted'])
+            ->whereHas('shift', function ($query) use ($deadline) {
+                $query->where('start_at', '<=', $deadline->copy()->subMinutes(10));
+            })
+            ->select('id')
+            ->chunkById(100, function ($assignments) {
+                foreach ($assignments as $assignment) {
+                    DB::transaction(function () use ($assignment) {
+                        $lockedAssignment = ShiftAssignment::whereKey($assignment->id)
+                            ->lockForUpdate()
+                            ->first();
+
+                        if (!$lockedAssignment || !in_array(
+                            $lockedAssignment->status,
+                            ['assigned', 'accepted'],
+                            true
+                        )) {
+                            return;
+                        }
+
+                        $shift = $lockedAssignment->shift;
+
+                        if (!$shift || $shift->start_at->copy()->addMinutes(10)->isFuture()) {
+                            return;
+                        }
+
+                        $record = AttendanceRecord::where(
+                            'shift_assignment_id',
+                            $lockedAssignment->id
+                        )->lockForUpdate()->first();
+
+                        if ($record && $record->check_in_at) {
+                            return;
+                        }
+
+                        // An unsuccessful GPS check-in needs review, not an automatic absence.
+                        if ($record && $record->verifications()
+                            ->where('event_type', 'check_in')
+                            ->where('result', 'failed')
+                            ->exists()) {
+                            $record->attendance_status = 'review';
+                            $record->save();
+
+                            return;
+                        }
+
+                        if (!$record) {
+                            $record = new AttendanceRecord();
+                            $record->shift_assignment_id = $lockedAssignment->id;
+                        }
+
+                        $record->status = 'absent';
+                        $record->attendance_status = 'absent';
+                        $record->late_minutes = null;
+                        $record->absence_marked_at = now();
+                        $record->save();
+                    });
+                }
+            });
+
+        $this->info('Absence check completed.');
+
+        return self::SUCCESS;
+    }
+}

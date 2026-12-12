@@ -59,6 +59,8 @@ Route::post('staff/{staff}/licenses/{license}/verify', [
         // Attendance management
         Route::get('attendance', [AttendanceController::class, 'index']);
         Route::get('sites/{site}/shifts/{shift}/assignments/{assignment}/attendance', [AttendanceController::class, 'show']);
+        Route::post('sites/{site}/shifts/{shift}/assignments/{assignment}/attendance/late-notification', [AttendanceController::class, 'recordLateNotification']);
+        Route::post('sites/{site}/shifts/{shift}/assignments/{assignment}/attendance/mark-absent', [AttendanceController::class, 'markAbsent']);
         Route::post('sites/{site}/shifts/{shift}/assignments/{assignment}/attendance/check-in', [AttendanceController::class, 'checkIn']);
         Route::post('sites/{site}/shifts/{shift}/assignments/{assignment}/attendance/check-out', [AttendanceController::class, 'checkOut']);
         Route::apiResource('sites.contacts', SiteContactController::class)->except(['create', 'edit']);

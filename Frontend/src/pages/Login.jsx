@@ -13,6 +13,8 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { apiFetch, saveAuth } from "../utils/api";
 
 const originDay = formatUKDate(new Date(), {
   weekday: "long",
@@ -22,6 +24,7 @@ const originDay = formatUKDate(new Date(), {
 });
 
 const LoginPg = () => {
+  const navigate = useNavigate();
   const [usernameIdentify, setUsernameIdentify] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -31,6 +34,7 @@ const LoginPg = () => {
   const [errorMessage, setErrorMessage] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
   const [time, setTime] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
   const isFormValid = usernameIdentify.trim() !== "" && password.trim() !== "";
 
@@ -53,36 +57,60 @@ const LoginPg = () => {
     }
   }, [isDarkMode]);
 
-  const handleLoginSubmit = (e) => {
+  const handleLoginSubmit = async (e) => {
     e.preventDefault();
+    if (isLoading) return;
+
     setErrorMessage("");
 
     const trimmedUser = usernameIdentify.trim();
-    const isMobile = /^0\d{9,10}$/.test(trimmedUser);
-    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedUser);
+    const isMobile = /^0\\d{10}$/.test(trimmedUser);
+    const isEmail = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(trimmedUser);
 
-    if (!isMobile && !isEmail) {
-      setErrorMessage(
-        "Enter a valid email (Admin/Client) or UK mobile starting with 0 (Staff)."
-      );
+    if (!trimmedUser) {
+      setErrorMessage("Enter your email, username or registered mobile number.");
       return;
     }
 
-    if (isMobile && !/^\d{6}$/.test(password)) {
+    if (isMobile && !/^\\d{6}$/.test(password)) {
       setErrorMessage("Staff authentication requires a 6-digit numeric PIN.");
       return;
     }
 
-    if (isEmail && password.length < 6) {
+    if (!isMobile && isEmail && password.length < 6) {
       setErrorMessage("Password must be at least 6 characters.");
       return;
     }
 
-    console.log("Login payload ready for API:", {
-      role: isMobile ? "Staff" : "Admin/Client",
-      usernameIdentify: trimmedUser,
-      rememberMe,
-    });
+    setIsLoading(true);
+
+    try {
+      const response = await apiFetch("/login", {
+        method: "POST",
+        body: JSON.stringify({
+          login: trimmedUser,
+          password,
+        }),
+      });
+
+      if (response.user?.role !== "admin") {
+        setErrorMessage(
+          "Your account was recognised, but this admin portal is currently for administrator accounts only."
+        );
+        return;
+      }
+
+      saveAuth(
+        { token: response.token, user: response.user },
+        rememberMe
+      );
+
+      navigate("/admin", { replace: true });
+    } catch (error) {
+      setErrorMessage(error.message || "Unable to sign in. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -349,11 +377,11 @@ const LoginPg = () => {
                 {/* Adaptive Sign-In Button */}
                 <button
                   type="submit"
-                  disabled={!isFormValid}
+                  disabled={!isFormValid || isLoading}
                   className="mt-6 group relative w-full overflow-hidden rounded-xl bg-primary dark:bg-primary-dark px-4 py-3.5 text-sm font-bold text-white dark:text-canvas-dark shadow-md transition-all duration-200 hover:opacity-90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                 >
                   <span className="relative z-10 flex items-center justify-center gap-2">
-                    <span>Sign in</span>
+                    <span>{isLoading ? "Signing in..." : "Sign in"}</span>
                     <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                   </span>
                 </button>

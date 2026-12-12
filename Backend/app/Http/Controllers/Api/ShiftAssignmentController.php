@@ -185,7 +185,7 @@ class ShiftAssignmentController extends Controller
             'status' => [
                 'sometimes',
                 'required',
-                Rule::in(['assigned', 'accepted', 'declined', 'cancelled', 'completed']),
+                Rule::in(['assigned', 'accepted', 'declined', 'cancelled', 'completed', 'absent']),
             ],
             'notes' => ['sometimes', 'nullable', 'string'],
         ]);

@@ -1,37 +1,39 @@
 
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-
+import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
 import LoginPg from "./pages/Login";
 import AdminLayout from "./layouts/AdminLayout";
-
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import Schedule from "./pages/admin/Schedule";
 import Staff from "./pages/admin/Staff";
 import Clients from "./pages/admin/Clients";
 import Sites from "./pages/admin/Sites";
 import Attendance from "./pages/admin/Attendance";
+import { getStoredAuth } from "./utils/api";
+
+const RequireAdmin = () => {
+  const auth = getStoredAuth();
+  if (!auth?.token || auth.user?.role !== "admin") {
+    return <Navigate to="/" replace />;
+  }
+  return <Outlet />;
+};
 
 function App() {
   return (
     <BrowserRouter>
       <Routes>
-
-        {/* Login */}
         <Route path="/" element={<LoginPg />} />
-
-        {/* Admin Panel */}
-        <Route path="/admin" element={<AdminLayout />}>
-          <Route index element={<AdminDashboard />} />
-          <Route path="schedule" element={<Schedule />} />
-          <Route path="staff" element={<Staff />} />
-          <Route path="clients" element={<Clients />} />
-          <Route path="sites" element={<Sites />} />
-          <Route path="attendance" element={<Attendance />} />
+        <Route element={<RequireAdmin />}>
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<AdminDashboard />} />
+            <Route path="schedule" element={<Schedule />} />
+            <Route path="staff" element={<Staff />} />
+            <Route path="clients" element={<Clients />} />
+            <Route path="sites" element={<Sites />} />
+            <Route path="attendance" element={<Attendance />} />
+          </Route>
         </Route>
-
-        {/* Unknown URLs */}
         <Route path="*" element={<Navigate to="/" replace />} />
-
       </Routes>
     </BrowserRouter>
   );

@@ -89,6 +89,7 @@ class AttendanceController extends Controller
             'shiftAssignment.staff',
             'shiftAssignment.shift.site',
             'recorder',
+            'lateNotifier',
             'verifications',
         ]);
 
@@ -102,6 +103,10 @@ class AttendanceController extends Controller
             $query->where('status', $request->input('status'));
         }
 
+        if ($request->filled('attendance_status')) {
+            $query->where('attendance_status', $request->input('attendance_status'));
+        }
+
         if ($request->filled('from')) {
             $query->whereDate('check_in_at', '>=', $request->input('from'));
         }
@@ -110,8 +115,42 @@ class AttendanceController extends Controller
             $query->whereDate('check_in_at', '<=', $request->input('to'));
         }
 
+        $records = $query->latest()->get();
+
+        $pendingQuery = ShiftAssignment::with([
+            'staff',
+            'shift.site',
+        ])
+            ->whereIn('status', ['assigned', 'accepted'])
+            ->whereDoesntHave('attendanceRecord')
+            ->whereHas('shift', function ($q) {
+                $q->where('start_at', '>=', now()->subHours(1));
+            });
+
+        if ($request->filled('site_id')) {
+            $pendingQuery->whereHas('shift', function ($q) use ($request) {
+                $q->where('site_id', $request->integer('site_id'));
+            });
+        }
+
+        $pending = $pendingQuery->get()->map(function ($assignment) {
+            return [
+                'id' => 'pending-' . $assignment->id,
+                'shift_assignment_id' => $assignment->id,
+                'shift_assignment' => $assignment->toArray(),
+                'status' => 'pending',
+                'attendance_status' => 'pending',
+                'check_in_at' => null,
+                'check_out_at' => null,
+                'late_minutes' => null,
+                'late_notified_at' => null,
+                'verifications' => [],
+                'is_pending_check_in' => true,
+            ];
+        });
+
         return response()->json([
-            'data' => $query->latest()->paginate(20),
+            'data' => $records->concat($pending)->values(),
         ]);
     }
 
@@ -123,10 +162,120 @@ class AttendanceController extends Controller
             'shiftAssignment.staff',
             'shiftAssignment.shift.site',
             'recorder',
+            'lateNotifier',
             'verifications',
         ])->where('shift_assignment_id', $assignment->id)->firstOrFail();
 
         return response()->json(['data' => $record]);
+    }
+
+    public function recordLateNotification(
+        Request $request,
+        Site $site,
+        Shift $shift,
+        ShiftAssignment $assignment
+    ) {
+        $this->checkScope($site, $shift, $assignment);
+
+        $validated = $request->validate([
+            'expected_arrival_at' => ['nullable', 'date'],
+            'reason' => ['required', 'string', 'max:2000'],
+        ]);
+
+        return DB::transaction(function () use ($assignment, $validated, $request) {
+            $lockedAssignment = ShiftAssignment::whereKey($assignment->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $this->checkAssignmentStatus($lockedAssignment);
+
+            $record = AttendanceRecord::where(
+                'shift_assignment_id',
+                $lockedAssignment->id
+            )->lockForUpdate()->first();
+
+            if ($record && $record->check_in_at) {
+                return response()->json([
+                    'message' => 'Staff has already checked in. The actual arrival time is recorded.',
+                ], 409);
+            }
+
+            if (!$record) {
+                $record = new AttendanceRecord();
+                $record->shift_assignment_id = $lockedAssignment->id;
+            }
+
+            $record->recorded_by = $request->user()->id;
+            $record->attendance_status = 'late_notified';
+            $record->late_notified_at = now();
+            $record->late_notified_by = $request->user()->id;
+            $record->expected_arrival_at = $validated['expected_arrival_at'] ?? null;
+            $record->late_notification_reason = $validated['reason'];
+            $record->save();
+
+            return response()->json([
+                'message' => 'Late notification recorded. Automatic absence is paused for this assignment.',
+                'data' => $record->load(['shiftAssignment.staff', 'lateNotifier']),
+            ], 201);
+        });
+    }
+
+
+    public function markAbsent(
+        Request $request,
+        Site $site,
+        Shift $shift,
+        ShiftAssignment $assignment
+    ) {
+        $this->checkScope($site, $shift, $assignment);
+
+        $validated = $request->validate([
+            'reason' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        return DB::transaction(function () use ($assignment, $request, $validated) {
+            $lockedAssignment = ShiftAssignment::whereKey($assignment->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (!in_array($lockedAssignment->status, ['assigned', 'accepted', 'absent'], true)) {
+                return response()->json(['message' => 'This assignment cannot be marked absent.'], 409);
+            }
+
+            $record = AttendanceRecord::where(
+                'shift_assignment_id',
+                $lockedAssignment->id
+            )->lockForUpdate()->first();
+
+            if ($record && $record->check_in_at) {
+                return response()->json(['message' => 'Staff has already checked in.'], 409);
+            }
+
+            if (!$record) {
+                $record = new AttendanceRecord();
+                $record->shift_assignment_id = $lockedAssignment->id;
+            }
+
+            $record->recorded_by = $request->user()->id;
+            $record->status = 'absent';
+            $record->attendance_status = 'absent';
+            $record->late_minutes = null;
+            $record->absence_marked_at = $record->absence_marked_at ?? now();
+
+            if (!empty($validated['reason'])) {
+                $record->notes = trim(($record->notes ? $record->notes . "\n" : '') . $validated['reason']);
+            }
+
+            $record->save();
+
+            $lockedAssignment->status = 'absent';
+            $lockedAssignment->save();
+
+            return response()->json([
+                'message' => 'Staff marked absent. The original attendance history has been preserved. You can now assign a replacement.',
+                'data' => $record->load(['shiftAssignment.staff', 'lateNotifier']),
+            ]);
+        });
     }
 
     public function checkIn(Request $request, Site $site, Shift $shift, ShiftAssignment $assignment)
@@ -160,6 +309,7 @@ class AttendanceController extends Controller
 
             $location = $this->locationResult($site, $validated);
             $now = now();
+            $shift = $lockedAssignment->shift;
 
             if (!$record) {
                 $record = new AttendanceRecord();
@@ -171,6 +321,14 @@ class AttendanceController extends Controller
 
             if ($location['result'] !== 'failed') {
                 $record->check_in_at = $now;
+
+                $isLate = $now->greaterThan($shift->start_at);
+                $record->attendance_status = $isLate ? 'late' : 'on_time';
+                $record->late_minutes = $isLate
+                    ? (int) ceil($shift->start_at->diffInSeconds($now) / 60)
+                    : 0;
+            } else {
+                $record->attendance_status = 'review';
             }
 
             $record->check_in_latitude = $validated['latitude'] ?? null;

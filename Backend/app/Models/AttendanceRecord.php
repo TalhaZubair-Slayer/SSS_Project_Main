@@ -12,6 +12,13 @@ class AttendanceRecord extends Model
         'shift_assignment_id',
         'recorded_by',
         'status',
+        'attendance_status',
+        'late_minutes',
+        'absence_marked_at',
+        'late_notified_at',
+        'late_notified_by',
+        'expected_arrival_at',
+        'late_notification_reason',
         'check_in_at',
         'check_in_latitude',
         'check_in_longitude',
@@ -30,6 +37,9 @@ class AttendanceRecord extends Model
         return [
             'check_in_at' => 'datetime',
             'check_out_at' => 'datetime',
+            'absence_marked_at' => 'datetime',
+            'late_notified_at' => 'datetime',
+            'expected_arrival_at' => 'datetime',
             'check_in_latitude' => 'decimal:7',
             'check_in_longitude' => 'decimal:7',
             'check_in_accuracy' => 'decimal:2',
@@ -52,5 +62,10 @@ class AttendanceRecord extends Model
     public function verifications(): HasMany
     {
         return $this->hasMany(AttendanceVerification::class);
+    }
+
+    public function lateNotifier(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'late_notified_by');
     }
 }
