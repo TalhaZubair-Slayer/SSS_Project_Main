@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\CompanyContactController;
 use App\Http\Controllers\Api\SiteContactController;
 use App\Http\Controllers\Api\ShiftController;
 use App\Http\Controllers\Api\ShiftAssignmentController;
+use App\Http\Controllers\Api\AttendanceController;
 
 // Public login
 Route::post('/login', [AuthController::class, 'login']);
@@ -54,6 +55,12 @@ Route::post('staff/{staff}/licenses/{license}/verify', [
         Route::apiResource('sites', \App\Http\Controllers\Api\SiteController::class)->except(['create', 'edit']);
         Route::apiResource('sites.shifts', ShiftController::class)->except(['create', 'edit']);
         Route::apiResource('sites.shifts.assignments', ShiftAssignmentController::class)->except(['create', 'edit']);
+
+        // Attendance management
+        Route::get('attendance', [AttendanceController::class, 'index']);
+        Route::get('sites/{site}/shifts/{shift}/assignments/{assignment}/attendance', [AttendanceController::class, 'show']);
+        Route::post('sites/{site}/shifts/{shift}/assignments/{assignment}/attendance/check-in', [AttendanceController::class, 'checkIn']);
+        Route::post('sites/{site}/shifts/{shift}/assignments/{assignment}/attendance/check-out', [AttendanceController::class, 'checkOut']);
         Route::apiResource('sites.contacts', SiteContactController::class)->except(['create', 'edit']);
         Route::apiResource('staff', StaffController::class);
         Route::apiResource('job-positions', JobPositionController::class);
