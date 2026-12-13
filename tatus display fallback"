@@ -1,0 +1,43 @@
+[1mdiff --git a/Frontend/src/pages/admin/Attendance.jsx b/Frontend/src/pages/admin/Attendance.jsx[m
+[1mindex 4160d05..3f089be 100644[m
+[1m--- a/Frontend/src/pages/admin/Attendance.jsx[m
+[1m+++ b/Frontend/src/pages/admin/Attendance.jsx[m
+[36m@@ -8,18 +8,36 @@[m [mimport {[m
+ import { apiFetch } from "../../utils/api";[m
+ import { formatUKDate, formatUKTime } from "../../utils/dateTime";[m
+ [m
+[32m+[m
+ const normalizeStatus = (record) => {[m
+   const raw = String(record?.attendance_status || "")[m
+[31m-    .trim().toLowerCase().replace(/[\s-]+/g, "_");[m
+[32m+[m[32m    .trim()[m
+[32m+[m[32m    .toLowerCase()[m
+[32m+[m[32m    .replace(/[\s-]+/g, "_");[m
+[32m+[m
+   if (["on_time", "ontime", "present_on_time"].includes(raw)) return "on_time";[m
+   if (["late", "present_late"].includes(raw)) return "late";[m
+   if (["notified", "late_notified"].includes(raw)) return "notified";[m
+   if (raw === "absent") return "absent";[m
+   if (raw === "review") return "review";[m
+[31m-  if (raw === "present") return Number(record?.late_minutes || 0) > 0 ? "late" : "on_time";[m
+[32m+[m
+[32m+[m[32m  if (raw === "present") {[m
+[32m+[m[32m    return Number(record?.late_minutes || 0) > 0 ? "late" : "on_time";[m
+[32m+[m[32m  }[m
+[32m+[m
+[32m+[m[32m  // Completed attendance fallback[m
+[32m+[m[32m  if (record?.check_in_at && record?.check_out_at) {[m
+[32m+[m[32m    return Number(record?.late_minutes || 0) > 0 ? "late" : "on_time";[m
+[32m+[m[32m  }[m
+[32m+[m
+[32m+[m[32m  if (record?.check_in_at) {[m
+[32m+[m[32m    return Number(record?.late_minutes || 0) > 0 ? "late" : "on_time";[m
+[32m+[m[32m  }[m
+[32m+[m
+   return "pending";[m
+ };[m
+ [m
+[32m+[m
+ const statusMeta = {[m
+   on_time: { label: "On Time", badge: "bg-status-ontime/10 text-status-ontime dark:text-green-400" },[m
+   late: { label: "Late", badge: "bg-status-late/10 text-status-late dark:text-amber-400" },[m

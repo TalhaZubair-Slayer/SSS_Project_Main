@@ -1,656 +1,461 @@
-import { useMemo, useState } from "react";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Search,
-  Plus,
   Users,
-  UserCheck,
-  UserX,
-  Clock3,
-  SlidersHorizontal,
-  Eye,
-  Phone,
+  UserPlus,
+  Search,
+  RefreshCw,
   Mail,
+  Phone,
   MapPin,
+  ShieldCheck,
+  Edit3,
+  Power,
+  Eye,
   X,
-  ChevronDown,
-  UserRound,
+  AlertCircle,
+  CheckCircle2,
+  Car,
+  FileCheck2,
+  Award,
 } from "lucide-react";
+import { apiFetch } from "../../../utils/api";
 import StaffForm from "./StaffForm";
 
-// Demonstration data — replace with Laravel API data later.
-const demoStaff = [
-  {
-    id: 1,
-    name: "Usman Ahmed",
-    phone: "07301803091",
-    email: "usman.ahmed@example.com",
-    location: "London",
-    address: "London",
-    employmentType: "Full-time",
-    role: "Security Officer",
-    status: "Active",
-    joinedDate: "12 Jan 2026",
-    siaNumber: "012345678901234",
-    dateOfBirth: "1995-05-12",
-  },
-  {
-    id: 2,
-    name: "Bilal Khan",
-    phone: "07301803092",
-    email: "bilal.khan@example.com",
-    location: "Manchester",
-    address: "Manchester",
-    employmentType: "Part-time",
-    role: "Security Officer",
-    status: "Active",
-    joinedDate: "18 Jan 2026",
-    siaNumber: "012345678901235",
-  },
-  {
-    id: 3,
-    name: "Hamza Iqbal",
-    phone: "07301803093",
-    email: "hamza.iqbal@example.com",
-    location: "Birmingham",
-    address: "Birmingham",
-    employmentType: "Full-time",
-    role: "Security Officer",
-    status: "Pending",
-    joinedDate: "02 Feb 2026",
-    siaNumber: "012345678901236",
-  },
-  {
-    id: 4,
-    name: "Adeel Shah",
-    phone: "07301803094",
-    email: "adeel.shah@example.com",
-    location: "London",
-    address: "London",
-    employmentType: "Part-time",
-    role: "Security Officer",
-    status: "Active",
-    joinedDate: "10 Feb 2026",
-    siaNumber: "012345678901237",
-  },
-  {
-    id: 5,
-    name: "Imran Raza",
-    phone: "07301803095",
-    email: "imran.raza@example.com",
-    location: "Leeds",
-    address: "Leeds",
-    employmentType: "Full-time",
-    role: "Security Officer",
-    status: "Inactive",
-    joinedDate: "21 Feb 2026",
-    siaNumber: "012345678901238",
-  },
-  {
-    id: 6,
-    name: "Saeed Ali",
-    phone: "07301803096",
-    email: "saeed.ali@example.com",
-    location: "Manchester",
-    address: "Manchester",
-    employmentType: "Part-time",
-    role: "Security Officer",
-    status: "Active",
-    joinedDate: "05 Mar 2026",
-    siaNumber: "012345678901239",
-  },
-  {
-    id: 7,
-    name: "Hassan Malik",
-    phone: "07301803097",
-    email: "hassan.malik@example.com",
-    location: "Bradford",
-    address: "Bradford",
-    employmentType: "Full-time",
-    role: "Security Officer",
-    status: "Pending",
-    joinedDate: "14 Mar 2026",
-    siaNumber: "012345678901240",
-  },
-  {
-    id: 8,
-    name: "Ahmed Raza",
-    phone: "07301803098",
-    email: "ahmed.raza@example.com",
-    location: "London",
-    address: "London",
-    employmentType: "Part-time",
-    role: "Security Supervisor",
-    status: "Active",
-    joinedDate: "22 Mar 2026",
-    siaNumber: "012345678901241",
-  },
-];
+const inputClass =
+  "w-full rounded-xl border border-primary/15 dark:border-primary-dark/20 bg-canvas/60 dark:bg-canvas-dark/70 px-3.5 py-2.5 text-sm text-slate-800 dark:text-canvas placeholder:text-slate-400 dark:placeholder:text-canvas/40 outline-none transition focus:border-primary dark:focus:border-primary-dark focus:ring-2 focus:ring-primary/10 dark:focus:ring-primary-dark/10 dark:[color-scheme:dark]";
 
-const statusStyles = {
-  Active:
-    "bg-status-ontime/10 text-status-ontime dark:text-green-400",
-  Inactive:
-    "bg-status-absent/10 text-status-absent dark:text-red-400",
-  Pending:
-    "bg-status-late/10 text-status-late dark:text-amber-400",
+const cardClass =
+  "rounded-2xl border border-primary/10 dark:border-primary-dark/15 bg-surface dark:bg-surface-dark shadow-sm";
+
+const iconClass = "shrink-0 text-primary dark:text-primary-dark";
+
+const statusBadge = {
+  active: "border-status-ontime/25 bg-status-ontime/10 text-status-ontime",
+  inactive: "border-slate-500/25 bg-slate-500/10 text-slate-500 dark:text-slate-300",
+  suspended: "border-status-late/25 bg-status-late/10 text-status-late",
+  terminated: "border-status-absent/25 bg-status-absent/10 text-status-absent",
 };
 
-const StatCard = ({
-  title,
-  value,
-  subtitle,
-  icon: Icon,
-  iconClass,
-  iconBg,
-}) => (
-  <div className="rounded-2xl border border-primary/10 bg-surface p-5 shadow-sm transition-colors dark:border-primary-dark/15 dark:bg-surface-dark">
-    <div className="flex items-start justify-between gap-3">
-      <div>
-        <p className="text-sm font-medium text-slate-500 dark:text-canvas/60">
-          {title}
-        </p>
-        <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-800 dark:text-canvas tabular-nums">
-          {value}
-        </h2>
-      </div>
+const formatEmploymentType = (val) =>
+  val ? val.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : "—";
 
-      <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${iconBg}`}>
-        <Icon size={21} className={iconClass} />
+const getFullName = (person) =>
+  [person?.first_name, person?.middle_name, person?.last_name]
+    .filter(Boolean)
+    .join(" ") ||
+  person?.known_as ||
+  "Unnamed Staff";
+
+function StatCard({ label, value, icon: Icon, description, accent }) {
+  return (
+    <div className={`${cardClass} p-4 transition hover:-translate-y-0.5 hover:shadow-md`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-secondary dark:text-secondary-dark">
+            {label}
+          </p>
+          <p className="mt-2 text-2xl font-bold tracking-tight text-primary dark:text-primary-dark">
+            {value}
+          </p>
+          <p className="mt-1 text-xs text-secondary dark:text-secondary-dark">
+            {description}
+          </p>
+        </div>
+        <div className={`rounded-xl border p-3 ${accent || "bg-primary/10 dark:bg-primary-dark/15 border-primary/10 dark:border-primary-dark/15"}`}>
+          <Icon size={20} className={iconClass} strokeWidth={2} />
+        </div>
       </div>
     </div>
-
-    <p className="mt-4 text-xs text-slate-500 dark:text-canvas/55">
-      {subtitle}
-    </p>
-  </div>
-);
+  );
+}
 
 const StaffDirectory = () => {
-  const [staff, setStaff] = useState(demoStaff);
-  const [showAddForm, setShowAddForm] = useState(false);
+  const [staffList, setStaffList] = useState([]);
+  const [positions, setPositions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All");
-  const [employmentFilter, setEmploymentFilter] = useState("All");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [typeFilter, setTypeFilter] = useState("all");
+  const [positionFilter, setPositionFilter] = useState("all");
+
+  const [view, setView] = useState("list");
+  const [editingStaff, setEditingStaff] = useState(null);
   const [selectedStaff, setSelectedStaff] = useState(null);
 
-  const activeCount = staff.filter(
-    (person) => person.status === "Active"
-  ).length;
+  const loadStaff = useCallback(async () => {
+    setLoading(true);
+    setError("");
 
-  const inactiveCount = staff.filter(
-    (person) => person.status === "Inactive"
-  ).length;
+    try {
+      const params = new URLSearchParams();
 
-  const pendingCount = staff.filter(
-    (person) => person.status === "Pending"
-  ).length;
+      if (search.trim()) params.set("search", search.trim());
+      if (statusFilter !== "all") params.set("employment_status", statusFilter);
+      if (typeFilter !== "all") params.set("employment_type", typeFilter);
+      if (positionFilter !== "all") params.set("job_position_id", positionFilter);
 
-  const filteredStaff = useMemo(() => {
-    const query = search.trim().toLowerCase();
+      const query = params.toString();
 
-    return staff.filter((person) => {
-      const searchableText = [
-        person.name,
-        person.phone,
-        person.email,
-        person.location,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
+      const [firstStaffRes, posRes] = await Promise.all([
+        apiFetch(`/admin/staff${query ? `?${query}` : ""}`),
+        apiFetch("/admin/job-positions?status=active").catch(() => ({ data: [] })),
+      ]);
 
-      const matchesSearch = searchableText.includes(query);
+      const allStaff = Array.isArray(firstStaffRes?.data)
+        ? [...firstStaffRes.data]
+        : [];
 
-      const matchesStatus =
-        statusFilter === "All" || person.status === statusFilter;
+      const lastPage = Number(firstStaffRes?.last_page || 1);
 
-      const matchesEmployment =
-        employmentFilter === "All" ||
-        person.employmentType === employmentFilter;
+      for (let page = 2; page <= lastPage; page += 1) {
+        const pageRes = await apiFetch(
+          `/admin/staff?${query ? `${query}&` : ""}page=${page}`
+        );
 
-      return matchesSearch && matchesStatus && matchesEmployment;
-    });
-  }, [staff, search, statusFilter, employmentFilter]);
+        if (Array.isArray(pageRes?.data)) {
+          allStaff.push(...pageRes.data);
+        }
+      }
 
-  const handleAddStaff = (newStaff) => {
-    setStaff((previous) => [newStaff, ...previous]);
-    setShowAddForm(false);
-    setSearch("");
-    setStatusFilter("All");
-    setEmploymentFilter("All");
+      setStaffList(allStaff);
+      setPositions(Array.isArray(posRes?.data) ? posRes.data : []);
+    } catch (err) {
+      setError(err.message || "Unable to load staff directory.");
+    } finally {
+      setLoading(false);
+    }
+  }, [search, statusFilter, typeFilter, positionFilter]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadStaff();
+    }, 200);
+
+    return () => clearTimeout(timer);
+  }, [loadStaff]);
+
+  const stats = useMemo(() => {
+    const total = staffList.length;
+    const active = staffList.filter((s) => s.employment_status === "active").length;
+    const inactive = staffList.filter((s) => s.employment_status !== "active").length;
+    const drivers = staffList.filter((s) => Boolean(s.can_drive)).length;
+    const licensed = staffList.filter((s) => Number(s.licenses_count || 0) > 0).length;
+
+    return { total, active, inactive, drivers, licensed };
+  }, [staffList]);
+
+  const handleDeactivate = async (person) => {
+    const isDeactivating = person.employment_status === "active";
+
+    if (!window.confirm(
+      isDeactivating
+        ? `Deactivate ${getFullName(person)}?`
+        : `Reactivate ${getFullName(person)}?`
+    )) return;
+
+    setError("");
+    setSuccess("");
+
+    try {
+      if (isDeactivating) {
+        await apiFetch(`/admin/staff/${person.id}`, { method: "DELETE" });
+        setSuccess("Staff profile deactivated.");
+      } else {
+        await apiFetch(`/admin/staff/${person.id}`, {
+          method: "PUT",
+          body: JSON.stringify({ employment_status: "active" }),
+        });
+        setSuccess("Staff profile reactivated.");
+      }
+
+      await loadStaff();
+    } catch (err) {
+      setError(err.message || "Unable to update staff status.");
+    }
   };
 
-  if (showAddForm) {
+  if (view === "create" || view === "edit") {
     return (
       <StaffForm
-        onCancel={() => setShowAddForm(false)}
-        onSave={handleAddStaff}
+        initialStaff={view === "edit" ? editingStaff : null}
+        onCancel={() => {
+          setView("list");
+          setEditingStaff(null);
+        }}
+        onSaved={async () => {
+          setView("list");
+          setEditingStaff(null);
+          setSuccess(
+            view === "edit"
+              ? "Staff profile updated successfully."
+              : "Staff profile created successfully."
+          );
+          await loadStaff();
+        }}
       />
     );
   }
 
   return (
     <div className="mx-auto max-w-[1600px] space-y-6">
-      {/* PAGE HEADER */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-accent">
-            Administration / Staff
+            Workforce Management
           </p>
-
-          <h1 className="text-3xl font-bold tracking-tight text-primary dark:text-primary-dark">
-            Staff Management
+          <h1 className="text-2xl font-bold tracking-tight text-primary dark:text-primary-dark sm:text-3xl">
+            Staff Directory
           </h1>
-
-          <p className="mt-1.5 text-sm text-slate-500 dark:text-canvas/55">
-            Manage staff records, employment details and account status.
+          <p className="mt-1 text-sm text-secondary dark:text-secondary-dark">
+            Manage security officers, roles, compliance credentials, and availability.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowAddForm(true)}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 dark:bg-primary-dark dark:text-canvas-dark cursor-pointer"
-        >
-          <Plus size={17} />
-          Add Staff
-        </button>
-      </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={loadStaff}
+            disabled={loading}
+            className="inline-flex items-center gap-2 rounded-xl border border-primary/15 dark:border-primary-dark/20 bg-surface dark:bg-surface-dark px-4 py-2.5 text-sm font-semibold text-primary dark:text-primary-dark transition hover:bg-primary/5 dark:hover:bg-primary-dark/10 disabled:opacity-50"
+          >
+            <RefreshCw size={16} className={`${iconClass} ${loading ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
 
-      {/* STATISTICS */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          title="Total Staff"
-          value={staff.length}
-          subtitle="All registered staff accounts"
-          icon={Users}
-          iconClass="text-primary dark:text-primary-dark"
-          iconBg="bg-primary/10 dark:bg-primary-dark/15"
-        />
-
-        <StatCard
-          title="Active Staff"
-          value={activeCount}
-          subtitle="Currently active accounts"
-          icon={UserCheck}
-          iconClass="text-status-ontime"
-          iconBg="bg-status-ontime/10"
-        />
-
-        <StatCard
-          title="Inactive Staff"
-          value={inactiveCount}
-          subtitle="Accounts currently inactive"
-          icon={UserX}
-          iconClass="text-status-absent"
-          iconBg="bg-status-absent/10"
-        />
-
-        <StatCard
-          title="Pending Verification"
-          value={pendingCount}
-          subtitle="Records requiring review"
-          icon={Clock3}
-          iconClass="text-status-late"
-          iconBg="bg-status-late/10"
-        />
-      </div>
-
-      {/* STAFF DIRECTORY */}
-      <section className="overflow-hidden rounded-2xl border border-primary/10 bg-surface shadow-sm dark:border-primary-dark/15 dark:bg-surface-dark">
-        {/* DIRECTORY HEADER */}
-        <div className="border-b border-primary/10 p-5 dark:border-primary-dark/15 sm:p-6">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h2 className="text-3xl font-bold text-primary dark:text-primary-dark uppercase tracking-wider">
-                Staff Directory
-              </h2>
-
-              <p className="mt-1 text-xs text-slate-500 dark:text-canvas/55">
-                Browse and manage registered staff members.
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-3 sm:flex-row">
-              {/* SEARCH */}
-              <div className="relative sm:w-64">
-                <Search
-                  size={17}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search name, phone, email..."
-                  aria-label="Search staff"
-                  className="w-full rounded-xl border border-primary/10 bg-canvas/60 py-2.5 pl-10 pr-4 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:border-primary dark:border-primary-dark/15 dark:bg-canvas-dark/60 dark:text-canvas dark:focus:border-primary-dark"
-                />
-              </div>
-
-              {/* EMPLOYMENT FILTER */}
-              <div className="relative">
-                <SlidersHorizontal
-                  size={15}
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-
-                <select
-                  value={employmentFilter}
-                  onChange={(event) =>
-                    setEmploymentFilter(event.target.value)
-                  }
-                  aria-label="Filter by employment type"
-                  className="w-full appearance-none rounded-xl border border-primary/10 bg-canvas/60 py-2.5 pl-9 pr-9 text-sm text-slate-700 outline-none dark:border-primary-dark/15 dark:bg-canvas-dark/60 dark:text-canvas sm:w-40 cursor-pointer"
-                >
-                  <option value="All">All Employment</option>
-                  <option value="Full-time">Full-time</option>
-                  <option value="Part-time">Part-time</option>
-                  <option value="Casual">Casual</option>
-                </select>
-
-                <ChevronDown
-                  size={15}
-                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* STATUS FILTERS */}
-          <div className="mt-5 flex flex-wrap gap-2">
-            {["All", "Active", "Inactive", "Pending"].map((status) => (
-              <button
-                key={status}
-                type="button"
-                onClick={() => setStatusFilter(status)}
-                aria-pressed={statusFilter === status}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                  statusFilter === status
-                    ? "bg-primary text-white dark:bg-primary-dark dark:text-canvas-dark"
-                    : "bg-canvas/70 text-slate-600 hover:text-primary dark:bg-canvas-dark/70 dark:text-canvas/65 dark:hover:text-primary-dark"
-                }`}
-              >
-                {status}
-              </button>
-            ))}
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setEditingStaff(null);
+              setView("create");
+            }}
+            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:opacity-90 dark:bg-primary-dark dark:text-[#051311]"
+          >
+            <UserPlus size={17} className="text-white dark:text-[#051311]" />
+            Add Staff
+          </button>
         </div>
+      </div>
 
-        {/* STAFF TABLE */}
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[850px] text-left">
-            <thead>
-              <tr className="border-b border-primary/10 bg-canvas/50 dark:border-primary-dark/15 dark:bg-canvas-dark/40">
-                {[
-                  "Staff Member",
-                  "Contact",
-                  "Location",
-                  "Employment",
-                  "Status",
-                  "Action",
-                ].map((heading) => (
-                  <th
-                    key={heading}
-                    className="px-5 py-3.5 text-[10px] font-bold uppercase tracking-wider text-slate-400"
-                  >
-                    {heading}
-                  </th>
-                ))}
-              </tr>
-            </thead>
+      {error && (
+        <div className="flex items-center gap-2 rounded-xl border border-status-absent/25 bg-status-absent/10 p-3 text-sm text-status-absent">
+          <AlertCircle size={17} className="shrink-0" />
+          {error}
+        </div>
+      )}
 
-            <tbody>
-              {filteredStaff.map((person) => (
-                <tr
-                  key={person.id}
-                  className="border-b border-primary/8 transition-colors last:border-0 hover:bg-canvas/40 dark:border-primary-dark/10 dark:hover:bg-canvas-dark/30"
-                >
-                  {/* STAFF MEMBER */}
-                  <td className="px-5 py-4">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 dark:bg-primary-dark/15">
-                        {person.profilePhoto instanceof File ? (
-                          <img
-                            src={URL.createObjectURL(person.profilePhoto)}
-                            alt=""
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <UserRound
-                            size={19}
-                            className="text-primary dark:text-primary-dark"
-                          />
+      {success && (
+        <div className="flex items-center gap-2 rounded-xl border border-status-ontime/25 bg-status-ontime/10 p-3 text-sm text-status-ontime">
+          <CheckCircle2 size={17} className="shrink-0" />
+          {success}
+          <button
+            type="button"
+            onClick={() => setSuccess("")}
+            className="ml-auto rounded-lg p-1 hover:bg-status-ontime/10"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        <StatCard label="Total Personnel" value={stats.total} icon={Users} description="Registered staff" />
+        <StatCard label="Active Officers" value={stats.active} icon={ShieldCheck} description="Cleared for shifts" accent="bg-status-ontime/10 border-status-ontime/15" />
+        <StatCard label="Inactive / Hold" value={stats.inactive} icon={AlertCircle} description="Non-deployable" accent="bg-status-late/10 border-status-late/15" />
+        <StatCard label="Licensed Staff" value={stats.licensed} icon={Award} description="With recorded SIA/licences" />
+        <StatCard label="Mobile / Drivers" value={stats.drivers} icon={Car} description="Patrol-eligible" />
+      </div>
+
+      <div className={`${cardClass} p-4`}>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+          <div className="relative">
+            <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-secondary dark:text-secondary-dark" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search name, code, email, phone..."
+              className={`${inputClass} pl-10`}
+            />
+          </div>
+
+          <select value={positionFilter} onChange={(e) => setPositionFilter(e.target.value)} className={inputClass}>
+            <option value="all">All positions</option>
+            {positions.map((pos) => (
+              <option key={pos.id} value={String(pos.id)}>{pos.name}</option>
+            ))}
+          </select>
+
+          <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className={inputClass}>
+            <option value="all">All employment types</option>
+            <option value="full_time">Full Time</option>
+            <option value="part_time">Part Time</option>
+            <option value="casual">Casual</option>
+            <option value="contractor">Contractor</option>
+            <option value="temporary">Temporary</option>
+          </select>
+
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={inputClass}>
+            <option value="all">All statuses</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+            <option value="suspended">Suspended</option>
+            <option value="terminated">Terminated</option>
+          </select>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className={`${cardClass} flex min-h-[260px] flex-col items-center justify-center gap-3 p-12`}>
+          <RefreshCw size={26} className={`${iconClass} animate-spin`} />
+          <p className="text-sm font-semibold text-primary dark:text-primary-dark">Loading staff directory...</p>
+        </div>
+      ) : staffList.length === 0 ? (
+        <div className={`${cardClass} flex flex-col items-center justify-center px-6 py-16 text-center`}>
+          <div className="rounded-2xl border border-primary/10 dark:border-primary-dark/15 bg-primary/10 dark:bg-primary-dark/15 p-4">
+            <Users size={30} className={iconClass} />
+          </div>
+          <h3 className="mt-4 font-bold text-slate-800 dark:text-canvas">No staff members found</h3>
+          <p className="mt-1 max-w-sm text-sm text-secondary dark:text-secondary-dark">
+            Register your first officer or adjust your active filters.
+          </p>
+          <button
+            type="button"
+            onClick={() => setView("create")}
+            className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white transition hover:opacity-90 dark:bg-primary-dark dark:text-[#051311]"
+          >
+            <UserPlus size={16} className="text-white dark:text-[#051311]" />
+            Add Staff
+          </button>
+        </div>
+      ) : (
+        <div className={`${cardClass} overflow-hidden`}>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-primary/10 dark:border-primary-dark/15 bg-canvas/50 dark:bg-canvas-dark/50 text-xs font-semibold uppercase tracking-wider text-secondary dark:text-secondary-dark">
+                <tr>
+                  <th className="px-5 py-3.5">Officer</th>
+                  <th className="px-4 py-3.5">Role & Type</th>
+                  <th className="px-4 py-3.5">Contact & Location</th>
+                  <th className="px-4 py-3.5">Compliance & Shifts</th>
+                  <th className="px-4 py-3.5">Status</th>
+                  <th className="px-5 py-3.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-primary/10 dark:divide-primary-dark/15">
+                {staffList.map((person) => (
+                  <tr key={person.id} className="transition hover:bg-primary/[0.03] dark:hover:bg-primary-dark/[0.04]">
+                    <td className="px-5 py-4">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/15 dark:border-primary-dark/20 bg-primary/10 dark:bg-primary-dark/15 text-xs font-bold text-primary dark:text-primary-dark">
+                          {(person.first_name?.[0] || "S") + (person.last_name?.[0] || "")}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-bold text-slate-800 dark:text-canvas">{getFullName(person)}</p>
+                          <p className="mt-0.5 text-xs font-mono text-secondary dark:text-secondary-dark">
+                            {person.staff_code}
+                            {person.employer?.company_name ? ` • ${person.employer.company_name}` : ""}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+
+                    <td className="px-4 py-4">
+                      <p className="font-semibold text-slate-800 dark:text-canvas">{person.job_position?.name || "General Officer"}</p>
+                      <p className="mt-0.5 text-xs text-secondary dark:text-secondary-dark">
+                        {formatEmploymentType(person.employment_type)}
+                        {person.max_weekly_hours ? ` • ${person.max_weekly_hours}h/wk` : ""}
+                      </p>
+                    </td>
+
+                    <td className="px-4 py-4 text-xs text-secondary dark:text-secondary-dark">
+                      <div className="space-y-1">
+                        {person.email && <p className="flex items-center gap-1.5"><Mail size={13} className={iconClass} /><span>{person.email}</span></p>}
+                        {person.phone && <p className="flex items-center gap-1.5"><Phone size={13} className={iconClass} /><span>{person.phone}</span></p>}
+                        {(person.city || person.postcode) && <p className="flex items-center gap-1.5"><MapPin size={13} className={iconClass} /><span>{[person.city, person.postcode].filter(Boolean).join(", ")}</span></p>}
+                      </div>
+                    </td>
+
+                    <td className="px-4 py-4">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-primary/5 dark:bg-primary-dark/10 px-2.5 py-1 font-medium text-secondary dark:text-secondary-dark">
+                          <Award size={12} className={iconClass} /> {person.licenses_count ?? 0} Licences
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-primary/5 dark:bg-primary-dark/10 px-2.5 py-1 font-medium text-secondary dark:text-secondary-dark">
+                          <FileCheck2 size={12} className={iconClass} /> {person.documents_count ?? 0} Docs
+                        </span>
+                      </div>
+                    </td>
+
+                    <td className="px-4 py-4">
+                      <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold capitalize ${statusBadge[person.employment_status] || statusBadge.inactive}`}>
+                        {person.employment_status}
+                      </span>
+                    </td>
+
+                    <td className="px-5 py-4 text-right">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <button type="button" onClick={() => setSelectedStaff(person)} title="Quick View" className="rounded-xl border border-primary/15 dark:border-primary-dark/20 bg-canvas/60 dark:bg-canvas-dark/60 p-2 text-primary dark:text-primary-dark transition hover:bg-primary/10">
+                          <Eye size={14} />
+                        </button>
+                        <button type="button" onClick={() => { setEditingStaff(person); setView("edit"); }} title="Edit Staff" className="rounded-xl border border-primary/15 dark:border-primary-dark/20 bg-canvas/60 dark:bg-canvas-dark/60 p-2 text-slate-700 dark:text-canvas transition hover:bg-primary/10">
+                          <Edit3 size={14} />
+                        </button>
+                        {person.employment_status !== "terminated" && (
+                          <button type="button" onClick={() => handleDeactivate(person)} title={person.employment_status === "active" ? "Deactivate" : "Reactivate"} className={`rounded-xl border p-2 transition ${person.employment_status === "active" ? "border-status-absent/20 bg-status-absent/10 text-status-absent hover:bg-status-absent/20" : "border-status-ontime/20 bg-status-ontime/10 text-status-ontime hover:bg-status-ontime/20"}`}>
+                            <Power size={14} />
+                          </button>
                         )}
                       </div>
-
-                      <div>
-                        <p className="text-sm font-semibold text-slate-800 dark:text-canvas">
-                          {person.name}
-                        </p>
-                        <p className="mt-0.5 text-xs text-slate-400">
-                          {person.role}
-                        </p>
-                      </div>
-                    </div>
-                  </td>
-
-                  {/* CONTACT */}
-                  <td className="px-5 py-4">
-                    <p className="flex items-center gap-2 text-xs text-slate-700 dark:text-canvas/80">
-                      <Phone size={12} className="text-slate-400" />
-                      {person.phone}
-                    </p>
-
-                    <p className="mt-1.5 flex items-center gap-2 text-xs text-slate-400">
-                      <Mail size={12} />
-                      {person.email}
-                    </p>
-                  </td>
-
-                  {/* LOCATION */}
-                  <td className="px-5 py-4">
-                    <span className="flex items-center gap-1.5 text-sm text-slate-600 dark:text-canvas/70">
-                      <MapPin size={13} className="text-slate-400" />
-                      {person.location}
-                    </span>
-                  </td>
-
-                  {/* EMPLOYMENT */}
-                  <td className="px-5 py-4">
-                    <span className="text-xs font-medium text-slate-600 dark:text-canvas/70">
-                      {person.employmentType}
-                    </span>
-                  </td>
-
-                  {/* STATUS */}
-                  <td className="px-5 py-4">
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold ${statusStyles[person.status] || statusStyles.Pending}`}
-                    >
-                      <span className="mr-1.5 h-1.5 w-1.5 rounded-full bg-current" />
-                      {person.status}
-                    </span>
-                  </td>
-
-                  {/* ACTION */}
-                  <td className="px-5 py-4">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedStaff(person)}
-                      className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 dark:text-primary-dark dark:hover:bg-primary-dark/10 cursor-pointer"
-                    >
-                      <Eye size={14} />
-                      View
-                    </button>
-                  </td>
-                </tr>
-              ))}
-
-              {filteredStaff.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="px-5 py-14 text-center">
-                    <Search size={25} className="mx-auto mb-3 text-slate-300" />
-
-                    <p className="text-sm font-semibold text-slate-600 dark:text-canvas/75">
-                      No staff members found
-                    </p>
-
-                    <p className="mt-1 text-xs text-slate-400">
-                      Try changing your search or filters.
-                    </p>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSearch("");
-                        setStatusFilter("All");
-                        setEmploymentFilter("All");
-                      }}
-                      className="mt-3 text-xs font-semibold text-primary hover:underline dark:text-primary-dark cursor-pointer"
-                    >
-                      Clear filters
-                    </button>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
+      )}
 
-        {/* TABLE FOOTER */}
-        <div className="flex flex-col gap-2 border-t border-primary/10 px-5 py-4 dark:border-primary-dark/15 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-slate-500 dark:text-canvas/55">
-            Showing{" "}
-            <span className="font-semibold text-slate-700 dark:text-canvas">
-              {filteredStaff.length}
-            </span>{" "}
-            of{" "}
-            <span className="font-semibold text-slate-700 dark:text-canvas">
-              {staff.length}
-            </span>{" "}
-            staff members
-          </p>
-
-          <p className="text-[11px] text-slate-400">
-            Demonstration data — Laravel integration pending
-          </p>
-        </div>
-      </section>
-
-      {/* STAFF DETAILS MODAL */}
       {selectedStaff && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
-          onClick={() => setSelectedStaff(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="staff-details-title"
-            className="w-full max-w-lg overflow-hidden rounded-2xl border border-primary/10 bg-surface shadow-xl dark:border-primary-dark/15 dark:bg-surface-dark"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-primary/10 p-5 dark:border-primary-dark/15">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 backdrop-blur-sm sm:p-5" onClick={() => setSelectedStaff(null)}>
+          <div className={`${cardClass} vigil-scroll my-auto max-h-[90vh] w-full max-w-lg overflow-y-auto p-5 shadow-2xl sm:p-6`} onClick={(e) => e.stopPropagation()}>
+            <div className="mb-4 flex items-start justify-between gap-3">
               <div>
-                <h2
-                  id="staff-details-title"
-                  className="text-xl font-bold text-primary dark:text-primary-dark"
-                >
-                  Staff Details
-                </h2>
-
-                <p className="mt-1 text-xs text-slate-500 dark:text-canvas/55">
-                  Demonstration profile information
-                </p>
+                <span className="rounded-lg bg-primary/10 dark:bg-primary-dark/15 px-2.5 py-1 font-mono text-xs font-bold text-primary dark:text-primary-dark">{selectedStaff.staff_code}</span>
+                <h2 className="mt-2 text-xl font-bold text-slate-800 dark:text-canvas">{getFullName(selectedStaff)}</h2>
+                <p className="text-xs text-secondary dark:text-secondary-dark">{selectedStaff.job_position?.name || "General Officer"}</p>
               </div>
-
-              <button
-                type="button"
-                onClick={() => setSelectedStaff(null)}
-                aria-label="Close staff details"
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-canvas dark:hover:bg-canvas-dark cursor-pointer"
-              >
+              <button type="button" onClick={() => setSelectedStaff(null)} className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/15 dark:border-primary-dark/20 bg-canvas/50 dark:bg-canvas-dark/50 text-primary dark:text-primary-dark hover:bg-primary/10">
                 <X size={18} />
               </button>
             </div>
 
-            <div className="p-5">
-              <div className="mb-5 flex items-center gap-3">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-primary/10 dark:bg-primary-dark/15">
-                  {selectedStaff.profilePhoto instanceof File ? (
-                    <img
-                      src={URL.createObjectURL(selectedStaff.profilePhoto)}
-                      alt=""
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <UserRound
-                      size={25}
-                      className="text-primary dark:text-primary-dark"
-                    />
-                  )}
+            <div className="divide-y divide-primary/10 dark:divide-primary-dark/15 rounded-xl border border-primary/10 dark:border-primary-dark/15 bg-canvas/40 dark:bg-canvas-dark/40 px-4">
+              {[
+                ["Status", selectedStaff.employment_status],
+                ["Employment Type", formatEmploymentType(selectedStaff.employment_type)],
+                ["Supplier", selectedStaff.employer?.company_name || "Internal / Direct"],
+                ["Email", selectedStaff.email || "—"],
+                ["Phone", selectedStaff.phone || "—"],
+                ["Address", [selectedStaff.address_line_1, selectedStaff.city, selectedStaff.postcode].filter(Boolean).join(", ") || "—"],
+                ["Max Weekly Hours", selectedStaff.max_weekly_hours ? `${selectedStaff.max_weekly_hours} hrs` : "—"],
+                ["Driver Eligible", selectedStaff.can_drive ? "Yes" : "No"],
+                ["Notes", selectedStaff.notes || "—"],
+              ].map(([label, val]) => (
+                <div key={label} className="flex justify-between gap-4 py-2.5 text-xs">
+                  <span className="text-secondary dark:text-secondary-dark">{label}</span>
+                  <span className="text-right font-semibold text-slate-800 dark:text-canvas capitalize">{val}</span>
                 </div>
-
-                <div className="min-w-0">
-                  <h3 className="text-lg font-bold text-slate-800 dark:text-canvas">
-                    {selectedStaff.name}
-                  </h3>
-
-                  <p className="mt-1 text-xs text-slate-500 dark:text-canvas/55">
-                    {selectedStaff.role}
-                  </p>
-
-                  <span
-                    className={`mt-2 inline-flex rounded-full px-2 py-1 text-[10px] font-semibold ${statusStyles[selectedStaff.status] || statusStyles.Pending}`}
-                  >
-                    {selectedStaff.status}
-                  </span>
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                {[
-                  ["Phone", selectedStaff.phone],
-                  ["Email", selectedStaff.email],
-                  ["Address", selectedStaff.address || selectedStaff.location],
-                  ["Location", selectedStaff.location],
-                  ["Postcode", selectedStaff.postcode || "Not provided"],
-                  ["Date of Birth", selectedStaff.dateOfBirth || "Not provided"],
-                  ["Employment", selectedStaff.employmentType],
-                  ["Joined", selectedStaff.joinedDate],
-                  ["Retail Experience", selectedStaff.retailExperience || "Not provided"],
-                  [
-                    "Experience",
-                    selectedStaff.experienceMonths
-                      ? `${selectedStaff.experienceMonths} months`
-                      : "Not provided",
-                  ],
-                  ["SIA Licence", selectedStaff.siaNumber],
-                ].map(([label, value]) => (
-                  <div
-                    key={label}
-                    className="flex justify-between gap-4 border-b border-primary/8 py-2 last:border-0 dark:border-primary-dark/10"
-                  >
-                    <span className="text-xs text-slate-500 dark:text-canvas/55">
-                      {label}
-                    </span>
-
-                    <span className="break-all text-right text-xs font-semibold text-slate-700 dark:text-canvas/80">
-                      {value}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              ))}
             </div>
 
-            <div className="flex justify-end p-5 pt-0">
-              <button
-                type="button"
-                onClick={() => setSelectedStaff(null)}
-                className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white hover:opacity-90 dark:bg-primary-dark dark:text-canvas-dark cursor-pointer"
-              >
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => { const person = selectedStaff; setSelectedStaff(null); setEditingStaff(person); setView("edit"); }} className="rounded-xl border border-primary/15 dark:border-primary-dark/20 px-4 py-2 text-xs font-bold text-primary dark:text-primary-dark hover:bg-primary/5">
+                Edit Profile
+              </button>
+              <button type="button" onClick={() => setSelectedStaff(null)} className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:opacity-90 dark:bg-primary-dark dark:text-[#051311]">
                 Close
               </button>
             </div>

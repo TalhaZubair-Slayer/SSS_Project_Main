@@ -48,3 +48,18 @@ html.dark body {
   background-color: var(--color-canvas-dark);
   color: #f8fafc;
 }
+/* Vigil custom slim scrollbars */
+.vigil-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.vigil-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.vigil-scroll::-webkit-scrollbar-thumb {
+  background: rgba(15, 76, 67, 0.25);
+  border-radius: 9999px;
+}
+.dark .vigil-scroll::-webkit-scrollbar-thumb {
+  background: rgba(18, 224, 189, 0.22);
+}
