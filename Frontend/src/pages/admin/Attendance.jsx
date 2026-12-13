@@ -8,17 +8,35 @@ import {
 import { apiFetch } from "../../utils/api";
 import { formatUKDate, formatUKTime } from "../../utils/dateTime";
 
+
 const normalizeStatus = (record) => {
   const raw = String(record?.attendance_status || "")
-    .trim().toLowerCase().replace(/[\s-]+/g, "_");
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+
   if (["on_time", "ontime", "present_on_time"].includes(raw)) return "on_time";
   if (["late", "present_late"].includes(raw)) return "late";
   if (["notified", "late_notified"].includes(raw)) return "notified";
   if (raw === "absent") return "absent";
   if (raw === "review") return "review";
-  if (raw === "present") return Number(record?.late_minutes || 0) > 0 ? "late" : "on_time";
+
+  if (raw === "present") {
+    return Number(record?.late_minutes || 0) > 0 ? "late" : "on_time";
+  }
+
+  // Completed attendance fallback
+  if (record?.check_in_at && record?.check_out_at) {
+    return Number(record?.late_minutes || 0) > 0 ? "late" : "on_time";
+  }
+
+  if (record?.check_in_at) {
+    return Number(record?.late_minutes || 0) > 0 ? "late" : "on_time";
+  }
+
   return "pending";
 };
+
 
 const statusMeta = {
   on_time: { label: "On Time", badge: "bg-status-ontime/10 text-status-ontime dark:text-green-400" },
