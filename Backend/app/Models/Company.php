@@ -25,6 +25,11 @@ class Company extends Model
         'notes',
     ];
 
+    public function users(): HasMany
+    {
+        return $this->hasMany(User::class);
+    }
+
     public function contacts(): HasMany
     {
         return $this->hasMany(CompanyContact::class);

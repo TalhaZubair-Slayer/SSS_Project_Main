@@ -12,7 +12,13 @@ class EnsureUserRole
     {
         $user = $request->user();
 
-        if (!$user || !in_array($user->role, $roles, true)) {
+        if (!$user || $user->status !== 'active') {
+            return response()->json([
+                'message' => 'Your account is inactive. Please contact an administrator.',
+            ], 403);
+        }
+
+        if (!in_array($user->role, $roles, true)) {
             return response()->json([
                 'message' => 'You are not authorised to access this resource.',
             ], 403);

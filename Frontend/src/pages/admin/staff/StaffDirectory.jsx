@@ -18,6 +18,8 @@ import {
   Car,
   FileCheck2,
   Award,
+  KeyRound,
+  Copy,
 } from "lucide-react";
 import { apiFetch } from "../../../utils/api";
 import StaffForm from "./StaffForm";
@@ -85,6 +87,8 @@ const StaffDirectory = () => {
   const [view, setView] = useState("list");
   const [editingStaff, setEditingStaff] = useState(null);
   const [selectedStaff, setSelectedStaff] = useState(null);
+  const [loginBusyId, setLoginBusyId] = useState(null);
+  const [issuedPin, setIssuedPin] = useState(null);
 
   const loadStaff = useCallback(async () => {
     setLoading(true);
@@ -147,6 +151,32 @@ const StaffDirectory = () => {
 
     return { total, active, inactive, drivers, licensed };
   }, [staffList]);
+
+  const handleActivateLogin = async (person) => {
+    const hasLogin = Boolean(person.user_id);
+    if (hasLogin && !window.confirm(`Reset the login PIN for ${getFullName(person)}? Their previous PIN will stop working immediately.`)) {
+      return;
+    }
+
+    setLoginBusyId(person.id);
+    setError("");
+    setSuccess("");
+    setIssuedPin(null);
+
+    try {
+      const response = await apiFetch(`/admin/staff/${person.id}/activate-login`, {
+        method: "POST",
+      });
+
+      setIssuedPin({ staffName: getFullName(person), pin: response.temporary_pin });
+      setSuccess(response.message || (hasLogin ? "Staff login PIN reset." : "Staff login activated."));
+      await loadStaff();
+    } catch (err) {
+      setError(err.message || "Unable to activate staff login.");
+    } finally {
+      setLoginBusyId(null);
+    }
+  };
 
   const handleDeactivate = async (person) => {
     const isDeactivating = person.employment_status === "active";
@@ -258,6 +288,33 @@ const StaffDirectory = () => {
           >
             <X size={15} />
           </button>
+        </div>
+      )}
+
+      {issuedPin && (
+        <div className="flex flex-col gap-3 rounded-xl border border-accent/30 bg-accent/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-bold text-primary dark:text-primary-dark">Temporary login PIN for {issuedPin.staffName}</p>
+            <p className="mt-1 text-xs text-secondary dark:text-secondary-dark">This PIN is shown once. Share it with the staff member securely.</p>
+            <p className="mt-2 font-mono text-2xl font-bold tracking-[0.3em] text-primary dark:text-primary-dark">{issuedPin.pin}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(issuedPin.pin);
+                  setSuccess("Temporary PIN copied. Share it securely with the staff member.");
+                } catch {
+                  setError("Clipboard access is unavailable. Copy the PIN manually.");
+                }
+              }}
+              className="inline-flex items-center gap-2 rounded-lg border border-primary/15 bg-surface px-3 py-2 text-xs font-bold text-primary dark:border-primary-dark/20 dark:bg-surface-dark dark:text-primary-dark"
+            >
+              <Copy size={14} /> Copy PIN
+            </button>
+            <button type="button" onClick={() => setIssuedPin(null)} className="rounded-lg border border-primary/15 px-3 py-2 text-xs font-bold text-secondary dark:border-primary-dark/20 dark:text-secondary-dark">Dismiss</button>
+          </div>
         </div>
       )}
 
@@ -400,6 +457,15 @@ const StaffDirectory = () => {
                         <button type="button" onClick={() => setSelectedStaff(person)} title="Quick View" className="rounded-xl border border-primary/15 dark:border-primary-dark/20 bg-canvas/60 dark:bg-canvas-dark/60 p-2 text-primary dark:text-primary-dark transition hover:bg-primary/10">
                           <Eye size={14} />
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => handleActivateLogin(person)}
+                          disabled={loginBusyId === person.id || person.employment_status !== "active" || !person.phone}
+                          title={!person.phone ? "Add a valid mobile number first" : person.employment_status !== "active" ? "Only active staff can log in" : person.user_id ? "Reset staff login PIN" : "Activate staff login"}
+                          className="rounded-xl border border-accent/25 bg-accent/10 p-2 text-accent transition hover:bg-accent/20 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          {loginBusyId === person.id ? <RefreshCw size={14} className="animate-spin" /> : <KeyRound size={14} />}
+                        </button>
                         <button type="button" onClick={() => { setEditingStaff(person); setView("edit"); }} title="Edit Staff" className="rounded-xl border border-primary/15 dark:border-primary-dark/20 bg-canvas/60 dark:bg-canvas-dark/60 p-2 text-slate-700 dark:text-canvas transition hover:bg-primary/10">
                           <Edit3 size={14} />
                         </button>
@@ -435,6 +501,7 @@ const StaffDirectory = () => {
             <div className="divide-y divide-primary/10 dark:divide-primary-dark/15 rounded-xl border border-primary/10 dark:border-primary-dark/15 bg-canvas/40 dark:bg-canvas-dark/40 px-4">
               {[
                 ["Status", selectedStaff.employment_status],
+                ["Login Access", selectedStaff.user ? (selectedStaff.user.status === "active" ? "Active" : "Inactive") : "Not activated"],
                 ["Employment Type", formatEmploymentType(selectedStaff.employment_type)],
                 ["Supplier", selectedStaff.employer?.company_name || "Internal / Direct"],
                 ["Email", selectedStaff.email || "—"],

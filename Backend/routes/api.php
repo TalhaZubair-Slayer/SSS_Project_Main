@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\JobPositionController;
 use App\Http\Controllers\Api\CompanyController;
 use App\Http\Controllers\Api\CompanyContactController;
@@ -18,7 +19,7 @@ use App\Http\Controllers\Api\ShiftAssignmentController;
 use App\Http\Controllers\Api\AttendanceController;
 
 // Public login
-Route::post('/login', [AuthController::class, 'login']);
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
 
 // Authenticated routes
 Route::middleware('auth:sanctum')->group(function () {
@@ -30,6 +31,8 @@ Route::middleware('auth:sanctum')->group(function () {
             'user' => $request->user(),
         ]);
     });
+
+    Route::middleware('role:staff')->get('/staff/me', [StaffController::class, 'myProfile']);
 
     // Admin-only routes
     Route::middleware('role:admin')->prefix('admin')->group(function () {Route::apiResource('staff.availabilities', StaffAvailabilityController::class)
@@ -64,6 +67,8 @@ Route::post('staff/{staff}/licenses/{license}/verify', [
         Route::post('sites/{site}/shifts/{shift}/assignments/{assignment}/attendance/check-in', [AttendanceController::class, 'checkIn']);
         Route::post('sites/{site}/shifts/{shift}/assignments/{assignment}/attendance/check-out', [AttendanceController::class, 'checkOut']);
         Route::apiResource('sites.contacts', SiteContactController::class)->except(['create', 'edit']);
+        Route::apiResource('users', UserController::class)->except(['create', 'edit']);
+        Route::post('staff/{staff}/activate-login', [StaffController::class, 'activateLogin']);
         Route::apiResource('staff', StaffController::class);
         Route::apiResource('job-positions', JobPositionController::class);
 

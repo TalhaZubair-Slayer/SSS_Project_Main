@@ -8,6 +8,7 @@ import Staff from "./pages/admin/Staff";
 import Clients from "./pages/admin/Clients";
 import Sites from "./pages/admin/Sites";
 import Attendance from "./pages/admin/Attendance";
+import Users from "./pages/admin/Users";
 import { getStoredAuth } from "./utils/api";
 
 const RequireAdmin = () => {
@@ -31,6 +32,7 @@ function App() {
             <Route path="clients" element={<Clients />} />
             <Route path="sites" element={<Sites />} />
             <Route path="attendance" element={<Attendance />} />
+            <Route path="users" element={<Users />} />
           </Route>
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

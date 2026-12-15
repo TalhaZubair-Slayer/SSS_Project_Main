@@ -58,7 +58,17 @@ class AuthController extends Controller
             ]);
         }
 
-        // Staff must use their phone number and a six-digit PIN
+        // Staff login is allowed only when a linked employment profile is active.
+        if ($user->role === 'staff') {
+            $staffProfile = $user->staff;
+            if (!$staffProfile || $staffProfile->employment_status !== 'active') {
+                throw ValidationException::withMessages([
+                    'login' => ['This staff account is not linked to an active staff profile.'],
+                ]);
+            }
+        }
+
+        // Staff must use their phone number and a six-digit PIN.
         if ($user->role === 'staff') {
             if (!$isPhone || !preg_match('/^[0-9]{6}$/', $validated['password'])) {
                 throw ValidationException::withMessages([
